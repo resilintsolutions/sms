@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { useTranslations } from 'next-intl';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
@@ -143,6 +143,13 @@ export default function StudentsPage() {
     });
     setModalOpen(true);
   };
+
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('admit') === '1') {
+      openAdd();
+      window.history.replaceState(window.history.state, '', window.location.pathname);
+    }
+  }, []);
 
   const openEdit = (s: Student) => {
     setEditing(s);

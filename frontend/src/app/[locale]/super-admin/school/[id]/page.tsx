@@ -1,5 +1,7 @@
 'use client';
 
+import WebsiteEditor from '@/components/landing/WebsiteEditor';
+import type { Config } from '@/components/landing/campus';
 import { useState, useEffect } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
@@ -13,6 +15,10 @@ import {
 } from 'lucide-react';
 
 type Institution = {
+  eiin: string | null;
+  address: string | null;
+  currency: string;
+  locale: string;
   id: number;
   name: string;
   name_bn: string | null;
@@ -23,13 +29,6 @@ type Institution = {
   is_active: boolean;
   subscription_status: string;
   feature_flags: Record<string, boolean> | null;
-};
-
-type Config = {
-  site?: { logoUrl?: string; schoolName?: string; schoolName_bn?: string };
-  hero?: { title?: string; title_bn?: string; subtitle?: string };
-  about?: { heading?: string; body?: string };
-  contact?: { email?: string; phone?: string; address?: string };
 };
 
 type AdminUser = {
@@ -64,7 +63,6 @@ export default function SuperAdminSchoolConfigPage() {
   const tc = useTranslations('common');
 
   const [instForm, setInstForm] = useState<Partial<Institution>>({});
-  const [configForm, setConfigForm] = useState<Config>({});
   const [activeSection, setActiveSection] = useState<'institution' | 'features' | 'admins' | 'website'>('institution');
 
   // Admin management state
@@ -101,6 +99,10 @@ export default function SuperAdminSchoolConfigPage() {
   useEffect(() => {
     if (data?.institution) {
       setInstForm({
+        eiin: data.institution.eiin ?? '',
+        address: data.institution.address ?? '',
+        currency: data.institution.currency ?? 'BDT',
+        locale: data.institution.locale ?? 'bn',
         name: data.institution.name,
         name_bn: data.institution.name_bn ?? '',
         email: data.institution.email ?? '',
@@ -112,14 +114,6 @@ export default function SuperAdminSchoolConfigPage() {
         feature_flags: { ...data.institution.feature_flags },
       });
     }
-    if (data?.landing_config) {
-      setConfigForm({
-        site: { ...data.landing_config.site },
-        hero: { ...data.landing_config.hero },
-        about: { ...data.landing_config.about },
-        contact: { ...data.landing_config.contact },
-      });
-    }
   }, [data]);
 
   const updateInstMutation = useMutation({
@@ -129,16 +123,6 @@ export default function SuperAdminSchoolConfigPage() {
       queryClient.invalidateQueries({ queryKey: ['super-admin-school', id] });
       queryClient.invalidateQueries({ queryKey: ['super-admin-institutions'] });
       toast.success(t('schoolUpdated'));
-    },
-    onError: (err: { message?: string }) => toast.error(err?.message || t('failedToUpdate')),
-  });
-
-  const updateConfigMutation = useMutation({
-    mutationFn: (config: Config) =>
-      api<{ data: Config }>(`/super-admin/institutions/${id}/config`, { method: 'PUT', body: JSON.stringify({ config }) }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['super-admin-school', id] });
-      toast.success(t('websiteConfigUpdated'));
     },
     onError: (err: { message?: string }) => toast.error(err?.message || t('failedToUpdate')),
   });
@@ -200,14 +184,11 @@ export default function SuperAdminSchoolConfigPage() {
   const handleSaveInst = () => {
     updateInstMutation.mutate({
       ...instForm,
-      custom_domain: instForm.custom_domain || undefined,
-      subdomain: instForm.subdomain || undefined,
+      custom_domain: instForm.custom_domain || null,
+      subdomain: instForm.subdomain || null,
     });
   };
 
-  const handleSaveConfig = () => {
-    updateConfigMutation.mutate(configForm);
-  };
 
   const handleAddAdmin = () => {
     if (!newAdmin.name.trim() || !newAdmin.email.trim() || !newAdmin.password.trim()) {
@@ -299,6 +280,28 @@ export default function SuperAdminSchoolConfigPage() {
             <div>
               <label className="block text-sm font-medium text-slate-700">{t('nameBangla')}</label>
               <input type="text" value={instForm.name_bn ?? ''} onChange={(e) => setInstForm((f) => ({ ...f, name_bn: e.target.value }))} className="input mt-1" />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-slate-700">EIIN
+                <input maxLength={20} value={instForm.eiin ?? ''} onChange={e => setInstForm({...instForm, eiin: e.target.value})} className="input mt-1" />
+              </label>
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-slate-700">{locale === 'bn' ? 'ঠিকানা' : 'Address'}
+                <input maxLength={500} value={instForm.address ?? ''} onChange={e => setInstForm({...instForm, address: e.target.value})} className="input mt-1" />
+              </label>
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-slate-700">{locale === 'bn' ? 'ভাষা' : 'School language'}
+                <select value={instForm.locale ?? 'bn'} onChange={e => setInstForm({...instForm, locale: e.target.value})} className="input mt-1">
+                  <option value="bn">বাংলা</option><option value="en">English</option>
+                </select>
+              </label>
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-slate-700">{locale === 'bn' ? 'মুদ্রা' : 'Currency code'}
+                <input maxLength={3} placeholder="BDT" value={instForm.currency ?? ''} onChange={e => setInstForm({...instForm, currency: e.target.value.toUpperCase()})} className="input mt-1" />
+              </label>
             </div>
             <div>
               <label className="block text-sm font-medium text-slate-700">{t('email')}</label>
@@ -632,39 +635,7 @@ export default function SuperAdminSchoolConfigPage() {
       )}
 
       {/* ─── Website Tab ─── */}
-      {activeSection === 'website' && (
-        <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-          <h3 className="mb-4 text-lg font-semibold text-slate-800">{t('websiteTab')}</h3>
-          <div className="space-y-4">
-            <div>
-              <label className="block text-sm font-medium text-slate-700">{t('schoolNameWebsite')}</label>
-              <input type="text" value={configForm.site?.schoolName ?? ''} onChange={(e) => setConfigForm((c) => ({ ...c, site: { ...c.site, schoolName: e.target.value } }))} className="input mt-1" />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-slate-700">{t('heroTitle')}</label>
-              <input type="text" value={configForm.hero?.title ?? ''} onChange={(e) => setConfigForm((c) => ({ ...c, hero: { ...c.hero, title: e.target.value } }))} className="input mt-1" />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-slate-700">{t('heroSubtitle')}</label>
-              <input type="text" value={configForm.hero?.subtitle ?? ''} onChange={(e) => setConfigForm((c) => ({ ...c, hero: { ...c.hero, subtitle: e.target.value } }))} className="input mt-1" />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-slate-700">{t('contactEmail')}</label>
-              <input type="email" value={configForm.contact?.email ?? ''} onChange={(e) => setConfigForm((c) => ({ ...c, contact: { ...c.contact, email: e.target.value } }))} className="input mt-1" />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-slate-700">{t('contactPhone')}</label>
-              <input type="text" value={configForm.contact?.phone ?? ''} onChange={(e) => setConfigForm((c) => ({ ...c, contact: { ...c.contact, phone: e.target.value } }))} className="input mt-1" />
-            </div>
-          </div>
-          <p className="mt-4 text-sm text-slate-500">{t('websiteFullEditNote')}</p>
-          <div className="mt-6 flex justify-end">
-            <button type="button" onClick={handleSaveConfig} disabled={updateConfigMutation.isPending} className="btn btn-primary flex items-center gap-2">
-              <Save className="h-4 w-4" /> {t('save')}
-            </button>
-          </div>
-        </div>
-      )}
+      {activeSection === 'website' && <WebsiteEditor key={id} schoolId={id} />}
     </div>
   );
 }

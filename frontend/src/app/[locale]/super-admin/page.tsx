@@ -150,8 +150,8 @@ export default function SuperAdminPage() {
     updateMutation.mutate({
       id: editingId,
       ...editForm,
-      custom_domain: editForm.custom_domain || undefined,
-      subdomain: editForm.subdomain || undefined,
+      custom_domain: editForm.custom_domain || null,
+      subdomain: editForm.subdomain || null,
     });
   };
 

@@ -114,7 +114,7 @@ export default function ParentStudentDetailPage() {
   const attRate = attendance.length > 0 ? Math.round(((attPresent + attLate) / attendance.length) * 100) : 0;
 
   /* attendance month filter */
-  const attMonths = [...new Set(attendance.map(a => a.date.slice(0, 7)))].sort().reverse();
+  const attMonths = Array.from(new Set(attendance.map(a => a.date.slice(0, 7)))).sort().reverse();
   const filteredAttendance = attendanceMonth === 'all' ? attendance : attendance.filter(a => a.date.startsWith(attendanceMonth));
 
   /* ── fee stats ── */

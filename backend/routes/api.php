@@ -39,12 +39,13 @@ Route::prefix('v1')->group(function () {
     Route::post('login', [AuthController::class, 'login'])->middleware('throttle:5,1');
     Route::post('contact', [LandingPageController::class, 'submitContact'])->middleware('throttle:5,1');
     Route::get('landing-page', [LandingPageController::class, 'show']);
+    Route::get('landing-images/{name}', [LandingPageController::class, 'image']);
     Route::get('resolve-domain', [SuperAdminController::class, 'resolveDomain']);
 
     // ═══════════════════════════════════════════════
     // AUTHENTICATED ROUTES
     // ═══════════════════════════════════════════════
-    Route::middleware('auth:sanctum')->group(function () {
+    Route::middleware(['auth:sanctum', \App\Http\Middleware\SchoolAccess::class])->group(function () {
         Route::post('logout', [AuthController::class, 'logout']);
         Route::get('user', [AuthController::class, 'user']);
         Route::patch('profile', [AuthController::class, 'updateProfile']);

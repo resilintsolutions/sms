@@ -80,7 +80,7 @@ function getAuthHeaders(): HeadersInit {
 
 /** Upload landing page image. Returns { success, data: { url } }. */
 export async function uploadLandingImage(
-  type: 'logo' | 'banner' | 'hero' | 'about',
+  type: 'logo' | 'banner' | 'hero' | 'about' | 'slide' | 'gallery' | 'testimonial',
   file: File
 ): Promise<{ success: boolean; data?: { url: string }; message?: string }> {
   const form = new FormData();

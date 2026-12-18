@@ -23,6 +23,11 @@ class Institution extends Model
         'is_active' => 'boolean',
     ];
 
+    public function isAvailable(): bool
+    {
+        return $this->is_active && !in_array($this->subscription_status, ['suspended', 'cancelled'], true);
+    }
+
     public function hasFeature(string $feature): bool
     {
         $flags = $this->feature_flags ?? [];

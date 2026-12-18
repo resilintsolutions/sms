@@ -67,6 +67,10 @@ class LandingPageController extends Controller
     {
         try {
             $institutionId = $this->institutionId();
+            $school = Institution::find($institutionId);
+            if (!$school || !$school->isAvailable() || !$school->hasFeature('landing_page')) {
+                return response()->json(['success' => false, 'message' => 'Website unavailable.'], 404);
+            }
             $row = LandingPageConfig::where('institution_id', $institutionId)->first();
 
             $payload = $row
@@ -75,7 +79,7 @@ class LandingPageController extends Controller
 
             $noticesConfig = $payload['notices'] ?? ['enabled' => true, 'maxItems' => 5];
             $notices = [];
-            if (! empty($noticesConfig['enabled'])) {
+            if ($school->hasFeature('notices') && ! empty($noticesConfig['enabled'])) {
                 $max = (int) ($noticesConfig['maxItems'] ?? 5);
                 $notices = Notice::where('institution_id', $institutionId)
                     ->where('is_published', true)
@@ -88,6 +92,7 @@ class LandingPageController extends Controller
                 'success' => true,
                 'data' => [
                     'institution_id' => $institutionId,
+                    'notices_enabled' => $school->hasFeature('notices'),
                     'config' => $payload,
                     'notices' => $notices,
                 ],
@@ -126,6 +131,9 @@ class LandingPageController extends Controller
     {
         $request->validate([
             'config' => 'required|array',
+            'config.campus' => 'sometimes|array',
+            'config.campus.*.fields' => 'array',
+            'config.campus.*.items' => 'sometimes|array',
             'config.site' => 'nullable|array',
             'config.site.logoUrl' => 'nullable|string|max:500',
             'config.site.schoolName' => 'nullable|string|max:255',
@@ -263,19 +271,22 @@ class LandingPageController extends Controller
         $ext = $file->guessExtension() ?: 'jpg';
         $name = $type . '_' . Str::random(12) . '.' . strtolower($ext);
 
-        $path = 'landing';
-        $dir = public_path($path);
-        if (! is_dir($dir)) {
-            mkdir($dir, 0755, true);
-        }
-        $file->move($dir, $name);
-        $url = asset($path . '/' . $name);
+        $file->move(storage_path('app/landing'), $name);
+        $url = '/api/v1/landing-images/' . $name;
 
         return response()->json([
             'success' => true,
             'data' => ['url' => $url],
             'message' => 'Image uploaded.',
         ]);
+    }
+
+    public function image(string $name)
+    {
+        abort_unless(preg_match('/^[a-z]+_[A-Za-z0-9]{12}\.(jpg|jpeg|png|webp|gif)$/D', $name), 404);
+        $path = storage_path('app/landing/' . $name);
+        abort_unless(is_file($path), 404);
+        return response()->file($path, ['Cache-Control' => 'public, max-age=31536000, immutable']);
     }
 
     /**

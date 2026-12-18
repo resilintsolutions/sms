@@ -4,6 +4,9 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
 use App\Models\ClassModel;
+use App\Models\AcademicSession;
+use App\Models\Book;
+use Illuminate\Support\Facades\Schema;
 use App\Models\Employee;
 use App\Models\ExamTerm;
 use App\Models\Guardian;
@@ -62,6 +65,17 @@ class DashboardController extends Controller
             ->whereBetween('payment_date', [$monthStart, $monthEnd])
             ->sum('amount');
         $pendingInvoices = Invoice::where('institution_id', $institutionId)->whereIn('status', ['pending', 'partial'])->count();
+        $sessions = AcademicSession::where('institution_id', $institutionId)
+            ->orderByDesc('is_current')->orderByDesc('start_date')->get(['id', 'name', 'is_current']);
+        $sessionId = $request->input('session', $sessions->first()?->id);
+        abort_if($sessionId && !$sessions->contains('id', $sessionId), 422, 'Unknown academic session');
+        $sessionInvoices = Invoice::where('institution_id', $institutionId)
+            ->where('academic_session_id', $sessionId);
+        $sessionCollected = Payment::where('institution_id', $institutionId)
+            ->whereIn('invoice_id', (clone $sessionInvoices)->select('id'))->sum('amount');
+        $sessionInvoices->whereIn('status', ['pending', 'partial']);
+        $library = Schema::hasTable('books') ? Book::where('institution_id', $institutionId)
+            ->selectRaw('count(*) as titles, coalesce(sum(total_copies),0) as copies, coalesce(sum(available_copies),0) as available')->first() : null;
 
         // Recent notices
         $recentNotices = Notice::where('institution_id', $institutionId)
@@ -94,6 +108,13 @@ class DashboardController extends Controller
             'success' => true,
             'data' => [
                 'total_students'       => $totalStudents,
+                'sessions'             => $sessions,
+                'session_id'           => $sessionId,
+                'session_collected'    => round($sessionCollected, 2),
+                'session_due'          => round($sessionInvoices->sum('due_amount'), 2),
+                'session_pending'      => $sessionInvoices->count(),
+                'library'              => $library,
+                'today'                => $today,
                 'students_present_today' => $presentToday,
                 'students_absent_today'  => $absentToday,
                 'students_late_today'    => $lateToday,

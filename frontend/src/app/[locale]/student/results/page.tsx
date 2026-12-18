@@ -649,14 +649,26 @@ export default function StudentResultsPage() {
   // Fetch report card data
   const { data: apiData, isLoading, error } = useQuery<Data>({
     queryKey: ['student-report-card'],
-    queryFn: () => api('/reports/student/report-card'),
+    queryFn: async () => {
+      const response = await api<Data>('/reports/student/report-card');
+      if (!response.success || !response.data) {
+        throw new Error(response.message || 'Unable to load report card');
+      }
+      return response.data;
+    },
     enabled: !USE_DUMMY,
   });
 
   // Fetch institution info
   const { data: apiInstitution } = useQuery<InstitutionInfo>({
     queryKey: ['institution-info'],
-    queryFn: () => api('/id-cards/institution'),
+    queryFn: async () => {
+      const response = await api<InstitutionInfo>('/id-cards/institution');
+      if (!response.success || !response.data) {
+        throw new Error(response.message || 'Unable to load institution');
+      }
+      return response.data;
+    },
     enabled: !USE_DUMMY,
   });
 

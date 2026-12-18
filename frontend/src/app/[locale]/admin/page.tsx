@@ -1,462 +1,601 @@
 'use client';
-
-import { useTranslations } from 'next-intl';
-import { useQuery } from '@tanstack/react-query';
-import { useParams } from 'next/navigation';
+import { useState, useRef, useContext, useEffect } from 'react';
 import Link from 'next/link';
-import { api } from '@/lib/api';
+import { useParams } from 'next/navigation';
 import { useAuth } from '@/lib/auth';
+import { useDashboard, Year } from '@/components/adminData';
+import StaffDashboard from '@/components/StaffDashboard';
 import {
-  BookOpen,
-  Users,
-  Wallet,
+  Layers,
+  Download,
   GraduationCap,
-  TrendingUp,
+  Users,
+  BookOpen,
   CalendarCheck,
-  ClipboardList,
-  Megaphone,
-  DollarSign,
-  UserCheck,
+  createLucideIcon,
+  TriangleAlert,
+  FileText,
+  Calendar,
+  ChevronDown,
+  ChevronRight,
+  CalendarDays,
   UserX,
   Clock,
-  FileBarChart,
+  Info,
+  Zap,
+  LayoutGrid,
+  UserPlus,
+  ClipboardList,
+  Megaphone,
+  ChartNoAxesColumnIncreasing,
+  Award,
+  ChartColumn,
   ArrowRight,
-  AlertTriangle,
+  Sparkles,
+  Mail,
+  Pencil,
+  FileSearch,
+  Send,
+  X,
+  LucideIcon,
 } from 'lucide-react';
 
-type DashboardData = {
-  total_students: number;
-  students_present_today: number;
-  students_absent_today: number;
-  students_late_today: number;
-  total_teachers: number;
-  total_employees: number;
-  total_classes: number;
-  total_due_amount: number;
-  collected_this_month: number;
-  pending_invoices: number;
-  attendance_rate: number;
-  recent_notices: { id: number; title: string; title_bn?: string; audience?: string; published_at: string }[];
-  upcoming_exams: { id: number; name: string; start_date: string; end_date: string }[];
-};
-
-export default function AdminDashboard() {
-  const t = useTranslations('dashboard');
-  const tNav = useTranslations('nav');
-  const tCommon = useTranslations('common');
-  const params = useParams();
-  const locale = (params?.locale as string) || 'bn';
-  const { hasRole, roles } = useAuth();
-
-  const { data, isLoading } = useQuery({
-    queryKey: ['dashboard'],
-    queryFn: () => api<DashboardData>('/dashboard'),
-  });
-
-  const stats = data?.data;
-  const isAdmin = hasRole('admin', 'super_admin');
-  const isAccountant = hasRole('accountant');
-  const isLibrarian = hasRole('librarian');
-
-  // Determine primary role label for the greeting
-  const roleLabel = isAdmin
-    ? t('administrator')
-    : isAccountant
-    ? t('accountant')
-    : isLibrarian
-    ? t('librarian')
-    : t('user');
-
-  if (isLoading) {
+const Coins = createLucideIcon('StackedCoins', [
+  ['ellipse', { cx: '15', cy: '5', rx: '6.5', ry: '3', key: 'top' }],
+  ['path', { d: 'M8.5 5v4 M21.5 5v11c0 1.6-2.9 3-6.5 3 M21.5 10c0 1.6-2.9 3-6.5 3', key: 'stack' }],
+  ['ellipse', { cx: '8', cy: '14', rx: '6', ry: '3', key: 'front' }],
+  ['path', { d: 'M2 14v5c0 4 12 4 12 0v-5', key: 'edge' }],
+]);
+export default function Dashboard() {
+  const { hasRole } = useAuth();
+  return hasRole('admin', 'super_admin') ? <Command /> : <StaffDashboard />;
+}
+function Command() {
+  const { locale } = useParams<{ locale: string }>();
+  const bn = locale === 'bn';
+  const t = (en: string, bd: string) => (bn ? bd : en);
+  const base = '/' + locale + '/admin/';
+  const { data: d, isError, refetch } = useDashboard();
+  const year = useContext(Year);
+  const [session, setSession] = useState(!!year),
+    [actions, setActions] = useState(false),
+    [prompt, setPrompt] = useState(''),
+    [response, setResponse] = useState('');
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    setSession(!!year);
+  }, [year]);
+  if (!d)
     return (
-      <div className="space-y-6">
-        <div className="h-8 w-48 animate-pulse rounded-lg bg-slate-200" />
-        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-          {[1, 2, 3, 4].map((i) => (
-            <div key={i} className="h-28 animate-pulse rounded-2xl bg-slate-100" />
-          ))}
-        </div>
-        <div className="grid gap-6 lg:grid-cols-2">
-          {[1, 2].map((i) => (
-            <div key={i} className="h-64 animate-pulse rounded-2xl bg-slate-100" />
-          ))}
-        </div>
+      <div className="grid min-h-[50vh] place-items-center">
+        {isError ? (
+          <button className="btn btn-primary" onClick={() => refetch()}>
+            {t('Retry dashboard', 'আবার চেষ্টা করুন')}
+          </button>
+        ) : (
+          <Layers className="animate-pulse text-violet-600" />
+        )}
       </div>
     );
+  const money = (n: number) =>
+    '৳' + Number(n).toLocaleString(bn ? 'bn-BD' : 'en-US');
+  const date = (s: string, weekday = false) =>
+    new Date(s).toLocaleDateString(bn ? 'bn-BD' : 'en-GB', {
+      timeZone: 'Asia/Dhaka',
+      weekday: weekday ? 'long' : undefined,
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+    });
+  const collected = session ? d.session_collected : d.collected_this_month;
+  const due = session ? d.session_due : d.total_due_amount;
+  const pending = session ? d.session_pending : d.pending_invoices;
+  const marked =
+    d.students_present_today + d.students_late_today + d.students_absent_today;
+  const rate = d.attendance_rate + '%';
+  const alerts = t('pending invoices', 'বকেয়া চালান');
+  const attendanceNote = marked
+    ? t(
+        marked + ' attendance entries today',
+        'আজ ' + marked + 'টি উপস্থিতি রেকর্ড',
+      )
+    : t('Attendance not recorded today', 'আজ উপস্থিতি নেওয়া হয়নি');
+  const metrics: [LucideIcon, string, number | string, string, string][] = [
+    [
+      GraduationCap,
+      t('Active Students', 'সক্রিয় শিক্ষার্থী'),
+      d.total_students,
+      'violet',
+      'students',
+    ],
+    [Users, t('Teacher', 'শিক্ষক'), d.total_teachers, 'green', 'teachers'],
+    [BookOpen, t('Classes', 'শ্রেণি'), d.total_classes, 'green', 'classes'],
+    [
+      CalendarCheck,
+      t('Monthly Attendance', 'মাসিক উপস্থিতি'),
+      rate,
+      'violet',
+      'attendance',
+    ],
+    [
+      Coins,
+      t('Monthly Collections', 'মাসিক আদায়'),
+      money(d.collected_this_month),
+      'orange',
+      'fees',
+    ],
+  ];
+  const counts: [LucideIcon, string, number, string][] = [
+    [Users, t('Present', 'উপস্থিত'), d.students_present_today, 'green'],
+    [UserX, t('Absent', 'অনুপস্থিত'), d.students_absent_today, 'red'],
+    [Clock, t('Late', 'বিলম্ব'), d.students_late_today, 'orange'],
+  ];
+  const quick: [LucideIcon, string, string, string][] = [
+    [
+      UserPlus,
+      t('Student Admission', 'শিক্ষার্থী ভর্তি'),
+      'students?admit=1',
+      'violet',
+    ],
+    [
+      CalendarCheck,
+      t('Mark Attendance', 'উপস্থিতি নিন'),
+      'attendance',
+      'green',
+    ],
+    [Coins, t('Fees Management', 'ফি ব্যবস্থাপনা'), 'fees', 'orange'],
+    [
+      ClipboardList,
+      t('Exam Management', 'পরীক্ষা ব্যবস্থাপনা'),
+      'exams',
+      'violet',
+    ],
+    [Megaphone, t('Notices', 'নোটিশ'), 'notices', 'red'],
+    [
+      ChartNoAxesColumnIncreasing,
+      t('Results', 'ফলাফল'),
+      'result-cards',
+      'blue',
+    ],
+    [Award, t('Certificates', 'সনদপত্র'), 'id-cards', 'green'],
+    [ChartColumn, t('Reports', 'রিপোর্ট'), 'reports', 'gray'],
+  ];
+  const attendance = t(
+    'Monthly attendance: ' + rate + '. ' + attendanceNote + '.',
+    'মাসিক উপস্থিতি ' + rate + '। ' + attendanceNote + '।',
+  );
+  const finance = t(
+    money(d.collected_this_month) +
+      ' collected this month. ' +
+      money(d.total_due_amount) +
+      ' outstanding across ' +
+      d.pending_invoices +
+      ' invoices.',
+    money(d.collected_this_month) +
+      ' আদায় হয়েছে। ' +
+      d.pending_invoices +
+      'টি চালানে বকেয়া ' +
+      money(d.total_due_amount) +
+      '।',
+  );
+  const suggestions: [LucideIcon, string, string][] = [
+    [
+      ChartNoAxesColumnIncreasing,
+      t('Summarize school performance', 'স্কুলের সারসংক্ষেপ'),
+      t(
+        d.total_students +
+          ' active students in ' +
+          d.total_classes +
+          ' classes. ',
+        d.total_classes +
+          'টি শ্রেণিতে ' +
+          d.total_students +
+          ' জন শিক্ষার্থী। ',
+      ) +
+        attendance +
+        ' ' +
+        finance,
+    ],
+    [
+      Mail,
+      t('Draft fee reminder', 'ফি প্রদানের খসড়া'),
+      t(
+        'Dear guardian, please review the outstanding balance in your parent portal and settle any pending fees with the school office. If you have already paid, please disregard this reminder. Thank you.',
+        'প্রিয় অভিভাবক, প্যারেন্ট পোর্টালে বকেয়া ফি দেখে স্কুল অফিসে পরিশোধ করুন। ইতিমধ্যে পরিশোধ করে থাকলে এই বার্তাটি উপেক্ষা করুন। ধন্যবাদ।',
+      ),
+    ],
+    [
+      Users,
+      t('Analyze attendance', 'উপস্থিতি বিশ্লেষণ'),
+      attendance + ' ' + counts.map((c) => c[1] + ' ' + c[2]).join(' · '),
+    ],
+    [
+      Pencil,
+      t('Generate a notice', 'নোটিশের খসড়া'),
+      t(
+        'Notice to students and guardians — Please review the latest school notices and timetable before your next class. Contact the school office with any questions.',
+        'শিক্ষার্থী ও অভিভাবকদের অবগতির জন্য জানানো যাচ্ছে যে পরবর্তী ক্লাসের আগে সর্বশেষ নোটিশ ও সময়সূচি দেখে নিন। প্রয়োজনে স্কুল অফিসে যোগাযোগ করুন।',
+      ),
+    ],
+    [
+      FileSearch,
+      t('Process a document', 'নথি প্রক্রিয়াকরণ'),
+      t(
+        'Document extraction is unavailable in this preview. Open Results to work with school records.',
+        'এই প্রিভিউতে নথি থেকে তথ্য সংগ্রহ করা যায় না। রেকর্ড দেখতে ফলাফলে যান।',
+      ),
+    ],
+  ];
+  function show(text: string) {
+    setResponse(text);
+    dialog.current?.showModal();
   }
-
+  function exportReport() {
+    if (!d) return;
+    const rows = [
+      ['Report date', d.today],
+      ['Active students', d.total_students],
+      ['Teachers', d.total_teachers],
+      ['Staff', d.total_employees],
+      ['Classes', d.total_classes],
+      ['Monthly attendance %', d.attendance_rate],
+      ...counts.map((c) => [c[1], c[2]]),
+      ['Monthly collections BDT', d.collected_this_month],
+      ['Total outstanding BDT', d.total_due_amount],
+      ['Pending invoices', d.pending_invoices],
+      ['Session ID', d.session_id],
+      ['Session collections BDT', d.session_collected],
+      ['Session outstanding BDT', d.session_due],
+    ];
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(
+      new Blob(['\uFEFF' + rows.map((r) => r.join(',')).join('\r\n')], {
+        type: 'text/csv;charset=utf-8',
+      }),
+    );
+    a.download = 'school-report-' + d.today + '.csv';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+  }
+  const exams = (today = false) => {
+    const list = d.upcoming_exams.filter(
+      (e) => !today || e.start_date.slice(0, 10) === d.today,
+    );
+    return list.length ? (
+      list.map((e) => (
+        <Link key={e.id} href={base + 'exams'} className="cc-row">
+          <CalendarDays />
+          <div>
+            <strong>{e.name}</strong>
+            <small>{date(e.start_date)}</small>
+          </div>
+        </Link>
+      ))
+    ) : (
+      <div className="cc-empty">
+        <CalendarDays />
+        {today
+          ? t('No upcoming exams', 'আজ কোনো পরীক্ষা নেই')
+          : t('No upcoming exams scheduled', 'কোনো আসন্ন পরীক্ষা নেই')}
+      </div>
+    );
+  };
   return (
-    <div className="space-y-8">
-      {/* Header */}
-      <div>
-        <h2 className="text-2xl font-bold text-slate-800">{tNav('dashboard')}</h2>
-        <p className="mt-1 text-sm text-slate-500">
-          {t('welcomeBack', { role: roleLabel })}
-        </p>
-      </div>
-
-      {/* ═══ PRIMARY STAT CARDS ═══ */}
-      <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-        {/* Students */}
-        {(isAdmin || isAccountant) && (
-          <div className="group relative overflow-hidden rounded-2xl bg-gradient-to-br from-blue-500 to-blue-600 p-5 text-white shadow-lg shadow-blue-500/20 transition-all hover:shadow-xl hover:shadow-blue-500/30">
-            <div className="absolute -right-3 -top-3 h-20 w-20 rounded-full bg-white/10" />
-            <div className="relative">
-              <div className="flex items-center justify-between">
-                <GraduationCap className="h-8 w-8 opacity-90" />
-                <span className="rounded-full bg-white/20 px-2.5 py-0.5 text-xs font-semibold">{t('totalStudents')}</span>
-              </div>
-              <p className="mt-4 text-3xl font-bold">{stats?.total_students ?? 0}</p>
-              <p className="mt-1 text-sm text-blue-100">{t('activeStudentsEnrolled')}</p>
-            </div>
-          </div>
-        )}
-
-        {/* Teachers */}
-        {isAdmin && (
-          <div className="group relative overflow-hidden rounded-2xl bg-gradient-to-br from-emerald-500 to-emerald-600 p-5 text-white shadow-lg shadow-emerald-500/20 transition-all hover:shadow-xl hover:shadow-emerald-500/30">
-            <div className="absolute -right-3 -top-3 h-20 w-20 rounded-full bg-white/10" />
-            <div className="relative">
-              <div className="flex items-center justify-between">
-                <Users className="h-8 w-8 opacity-90" />
-                <span className="rounded-full bg-white/20 px-2.5 py-0.5 text-xs font-semibold">{t('teachers')}</span>
-              </div>
-              <p className="mt-4 text-3xl font-bold">{stats?.total_teachers ?? 0}</p>
-              <p className="mt-1 text-sm text-emerald-100">{t('totalStaff', { count: stats?.total_employees ?? 0 })}</p>
-            </div>
-          </div>
-        )}
-
-        {/* Fee Collection (Admin + Accountant) */}
-        {(isAdmin || isAccountant) && (
-          <div className="group relative overflow-hidden rounded-2xl bg-gradient-to-br from-amber-500 to-orange-500 p-5 text-white shadow-lg shadow-amber-500/20 transition-all hover:shadow-xl hover:shadow-amber-500/30">
-            <div className="absolute -right-3 -top-3 h-20 w-20 rounded-full bg-white/10" />
-            <div className="relative">
-              <div className="flex items-center justify-between">
-                <DollarSign className="h-8 w-8 opacity-90" />
-                <span className="rounded-full bg-white/20 px-2.5 py-0.5 text-xs font-semibold">{t('thisMonth')}</span>
-              </div>
-              <p className="mt-4 text-3xl font-bold">
-                ৳{' '}
-                {stats?.collected_this_month != null
-                  ? Number(stats.collected_this_month).toLocaleString('bn-BD')
-                  : '0'}
-              </p>
-              <p className="mt-1 text-sm text-amber-100">{t('collectedThisMonth')}</p>
-            </div>
-          </div>
-        )}
-
-        {/* Attendance Rate */}
-        <div className="group relative overflow-hidden rounded-2xl bg-gradient-to-br from-violet-500 to-purple-600 p-5 text-white shadow-lg shadow-violet-500/20 transition-all hover:shadow-xl hover:shadow-violet-500/30">
-          <div className="absolute -right-3 -top-3 h-20 w-20 rounded-full bg-white/10" />
-          <div className="relative">
-            <div className="flex items-center justify-between">
-              <TrendingUp className="h-8 w-8 opacity-90" />
-              <span className="rounded-full bg-white/20 px-2.5 py-0.5 text-xs font-semibold">{t('attendanceLabel')}</span>
-            </div>
-            <p className="mt-4 text-3xl font-bold">{stats?.attendance_rate ?? 0}%</p>
-            <p className="mt-1 text-sm text-violet-100">{t('thisMonthsRate')}</p>
-          </div>
-        </div>
-
-        {/* Classes (Admin only) */}
-        {isAdmin && (
-          <div className="group relative overflow-hidden rounded-2xl bg-gradient-to-br from-cyan-500 to-teal-500 p-5 text-white shadow-lg shadow-cyan-500/20 transition-all hover:shadow-xl hover:shadow-cyan-500/30">
-            <div className="absolute -right-3 -top-3 h-20 w-20 rounded-full bg-white/10" />
-            <div className="relative">
-              <div className="flex items-center justify-between">
-                <BookOpen className="h-8 w-8 opacity-90" />
-                <span className="rounded-full bg-white/20 px-2.5 py-0.5 text-xs font-semibold">{t('classesLabel')}</span>
-              </div>
-              <p className="mt-4 text-3xl font-bold">{stats?.total_classes ?? 0}</p>
-              <p className="mt-1 text-sm text-cyan-100">{t('totalClasses')}</p>
-            </div>
-          </div>
-        )}
-
-        {/* Librarian - Basic Student Count */}
-        {isLibrarian && !isAdmin && (
-          <div className="group relative overflow-hidden rounded-2xl bg-gradient-to-br from-blue-500 to-blue-600 p-5 text-white shadow-lg shadow-blue-500/20 transition-all hover:shadow-xl hover:shadow-blue-500/30">
-            <div className="absolute -right-3 -top-3 h-20 w-20 rounded-full bg-white/10" />
-            <div className="relative">
-              <div className="flex items-center justify-between">
-                <GraduationCap className="h-8 w-8 opacity-90" />
-                <span className="rounded-full bg-white/20 px-2.5 py-0.5 text-xs font-semibold">{t('totalStudents')}</span>
-              </div>
-              <p className="mt-4 text-3xl font-bold">{stats?.total_students ?? 0}</p>
-              <p className="mt-1 text-sm text-blue-100">{t('activeStudents')}</p>
-            </div>
-          </div>
-        )}
-      </div>
-
-      {/* ═══ TODAY'S ATTENDANCE (Admin + Accountant) ═══ */}
-      {(isAdmin || isAccountant) && (
-        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-          <div className="mb-5 flex items-center justify-between">
-            <h3 className="flex items-center gap-2 text-lg font-semibold text-slate-800">
-              <CalendarCheck className="h-5 w-5 text-blue-500" />
-              {t('todaysAttendance')}
-            </h3>
-            {isAdmin && (
-              <Link
-                href={`/${locale}/admin/attendance`}
-                className="flex items-center gap-1 text-sm font-medium text-blue-600 hover:text-blue-700"
-              >
-                {t('viewDetails')} <ArrowRight className="h-4 w-4" />
-              </Link>
+    <div className="cc-dashboard">
+      <div className="cc-heading">
+        <div>
+          <h1>
+            <Layers />
+            {t('School Command Center', 'স্কুল পরিচালনা কেন্দ্র')}
+          </h1>
+          <p>
+            {t(
+              'A unified operations hub to monitor, manage and run your school efficiently.',
+              'এক জায়গা থেকে আপনার স্কুলের কার্যক্রম দেখুন ও পরিচালনা করুন।',
             )}
-          </div>
-          <div className="grid gap-4 sm:grid-cols-3">
-            <div className="flex items-center gap-4 rounded-xl bg-emerald-50 p-4">
-              <div className="rounded-lg bg-emerald-500 p-2.5 text-white">
-                <UserCheck className="h-5 w-5" />
-              </div>
-              <div>
-                <p className="text-2xl font-bold text-emerald-700">{stats?.students_present_today ?? 0}</p>
-                <p className="text-sm text-emerald-600">{t('present')}</p>
-              </div>
-            </div>
-            <div className="flex items-center gap-4 rounded-xl bg-red-50 p-4">
-              <div className="rounded-lg bg-red-500 p-2.5 text-white">
-                <UserX className="h-5 w-5" />
-              </div>
-              <div>
-                <p className="text-2xl font-bold text-red-700">{stats?.students_absent_today ?? 0}</p>
-                <p className="text-sm text-red-600">{t('absent')}</p>
-              </div>
-            </div>
-            <div className="flex items-center gap-4 rounded-xl bg-amber-50 p-4">
-              <div className="rounded-lg bg-amber-500 p-2.5 text-white">
-                <Clock className="h-5 w-5" />
-              </div>
-              <div>
-                <p className="text-2xl font-bold text-amber-700">{stats?.students_late_today ?? 0}</p>
-                <p className="text-sm text-amber-600">{t('late')}</p>
-              </div>
-            </div>
-          </div>
+          </p>
         </div>
-      )}
-
-      {/* ═══ MIDDLE SECTION: Financial Overview + Quick Actions ═══ */}
-      <div className="grid gap-6 lg:grid-cols-2">
-        {/* Financial Overview (Admin + Accountant) */}
-        {(isAdmin || isAccountant) && (
-          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-            <div className="mb-5 flex items-center justify-between">
-              <h3 className="flex items-center gap-2 text-lg font-semibold text-slate-800">
-                <Wallet className="h-5 w-5 text-amber-500" />
-                {t('financialOverview')}
-              </h3>
-              <Link
-                href={`/${locale}/admin/fees`}
-                className="flex items-center gap-1 text-sm font-medium text-blue-600 hover:text-blue-700"
-              >
-                {t('manageFees')} <ArrowRight className="h-4 w-4" />
-              </Link>
+        <span>
+          <Calendar />
+          {date(d.today, true)}
+        </span>
+        <button className="cc-primary" onClick={exportReport}>
+          <Download />
+          {t('Export report', 'রিপোর্ট ডাউনলোড')}
+        </button>
+      </div>
+      <div className="cc-metrics">
+        {metrics.map(([Icon, name, value, color, path], i) => (
+          <Link href={base + path} className="cc-panel" key={path}>
+            <div className={'cc-tint ' + color}>
+              <Icon />
             </div>
-            <div className="space-y-4">
-              <div className="flex items-center justify-between rounded-xl bg-red-50 px-5 py-4">
-                <div className="flex items-center gap-3">
-                  <AlertTriangle className="h-5 w-5 text-red-500" />
-                  <div>
-                    <p className="font-semibold text-red-700">{t('totalDueAmount')}</p>
-                    <p className="text-sm text-red-600">{t('pendingInvoices', { count: stats?.pending_invoices ?? 0 })}</p>
-                  </div>
-                </div>
-                <p className="text-2xl font-bold text-red-700">
-                  ৳ {stats?.total_due_amount != null ? Number(stats.total_due_amount).toLocaleString('bn-BD') : '0'}
-                </p>
-              </div>
-              <div className="flex items-center justify-between rounded-xl bg-emerald-50 px-5 py-4">
-                <div className="flex items-center gap-3">
-                  <DollarSign className="h-5 w-5 text-emerald-500" />
-                  <div>
-                    <p className="font-semibold text-emerald-700">{t('collectedThisMonthLabel')}</p>
-                    <p className="text-sm text-emerald-600">{t('monthlyFeeCollection')}</p>
-                  </div>
-                </div>
-                <p className="text-2xl font-bold text-emerald-700">
-                  ৳ {stats?.collected_this_month != null ? Number(stats.collected_this_month).toLocaleString('bn-BD') : '0'}
-                </p>
-              </div>
+            <div>
+              <strong>{name}</strong>
+              <b>{value}</b>
+              {i === 1 && (
+                <small>
+                  {d.total_employees} {t('total staff', 'মোট কর্মী')}
+                </small>
+              )}
             </div>
-          </div>
-        )}
-
-        {/* Quick Actions (Admin only) */}
-        {isAdmin && (
-          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-            <h3 className="mb-5 flex items-center gap-2 text-lg font-semibold text-slate-800">
-              <ClipboardList className="h-5 w-5 text-violet-500" />
-              {t('quickActions')}
-            </h3>
-            <div className="grid grid-cols-2 gap-3">
-              {[
-                { href: `/${locale}/admin/students`, label: t('manageStudents'), icon: GraduationCap, color: 'bg-blue-50 text-blue-600 hover:bg-blue-100' },
-                { href: `/${locale}/admin/attendance`, label: tNav('attendance'), icon: CalendarCheck, color: 'bg-emerald-50 text-emerald-600 hover:bg-emerald-100' },
-                { href: `/${locale}/admin/exams`, label: t('manageExams'), icon: ClipboardList, color: 'bg-violet-50 text-violet-600 hover:bg-violet-100' },
-                { href: `/${locale}/admin/fees`, label: t('feeCollection'), icon: DollarSign, color: 'bg-amber-50 text-amber-600 hover:bg-amber-100' },
-                { href: `/${locale}/admin/users`, label: t('manageUsers'), icon: Users, color: 'bg-cyan-50 text-cyan-600 hover:bg-cyan-100' },
-                { href: `/${locale}/admin/notices`, label: t('notices'), icon: Megaphone, color: 'bg-pink-50 text-pink-600 hover:bg-pink-100' },
-                { href: `/${locale}/admin/reports`, label: t('reports'), icon: FileBarChart, color: 'bg-slate-50 text-slate-600 hover:bg-slate-100' },
-                { href: `/${locale}/admin/classes`, label: t('classes'), icon: BookOpen, color: 'bg-teal-50 text-teal-600 hover:bg-teal-100' },
-              ].map(({ href, label, icon: Icon, color }) => (
-                <Link
-                  key={href}
-                  href={href}
-                  className={`flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium transition-all ${color}`}
-                >
-                  <Icon className="h-5 w-5 shrink-0" />
-                  {label}
+          </Link>
+        ))}
+      </div>
+      <div className="cc-alert">
+        <h2>
+          <TriangleAlert />
+          {t('Needs attention', 'মনোযোগ প্রয়োজন')}
+        </h2>
+        <Link href={base + 'fees'}>
+          <FileText />
+          <span>
+            <b>{d.pending_invoices}</b> {alerts}
+          </span>
+        </Link>
+        <Link href={base + 'fees'}>
+          <Coins />
+          <span>
+            <b>{money(d.total_due_amount)}</b> {t('outstanding', 'বকেয়া')}
+          </span>
+        </Link>
+        <Link href={base + 'attendance'}>
+          <Calendar />
+          {attendanceNote}
+        </Link>
+        <div
+          className="cc-pop"
+          onBlur={(e) => {
+            if (!e.currentTarget.contains(e.relatedTarget)) setActions(false);
+          }}
+        >
+          <button
+            className="cc-primary"
+            aria-expanded={actions}
+            onClick={() => setActions(!actions)}
+          >
+            {t('Take action', 'পদক্ষেপ নিন')}
+            <ChevronDown />
+          </button>
+          {actions && (
+            <div className="cc-dropdown">
+              {quick.slice(1, 3).map((a) => (
+                <Link key={a[2]} href={base + a[2]}>
+                  {a[1]}
                 </Link>
               ))}
-            </div>
-          </div>
-        )}
-
-        {/* Librarian quick actions */}
-        {isLibrarian && !isAdmin && (
-          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-            <h3 className="mb-5 flex items-center gap-2 text-lg font-semibold text-slate-800">
-              <ClipboardList className="h-5 w-5 text-violet-500" />
-              {t('quickActions')}
-            </h3>
-            <div className="grid grid-cols-2 gap-3">
-              <Link
-                href={`/${locale}/admin/students`}
-                className="flex items-center gap-3 rounded-xl bg-blue-50 px-4 py-3 text-sm font-medium text-blue-600 transition-all hover:bg-blue-100"
+              <button
+                onClick={() => {
+                  setActions(false);
+                  show(suggestions[1][2]);
+                }}
               >
-                <GraduationCap className="h-5 w-5 shrink-0" />
-                {t('viewStudents')}
-              </Link>
-              <Link
-                href={`/${locale}/admin/notices`}
-                className="flex items-center gap-3 rounded-xl bg-pink-50 px-4 py-3 text-sm font-medium text-pink-600 transition-all hover:bg-pink-100"
-              >
-                <Megaphone className="h-5 w-5 shrink-0" />
-                {t('notices')}
-              </Link>
+                {suggestions[1][1]}
+              </button>
             </div>
-          </div>
-        )}
-      </div>
-
-      {/* ═══ BOTTOM SECTION: Recent Notices + Upcoming Exams ═══ */}
-      <div className="grid gap-6 lg:grid-cols-2">
-        {/* Recent Notices */}
-        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-          <div className="mb-5 flex items-center justify-between">
-            <h3 className="flex items-center gap-2 text-lg font-semibold text-slate-800">
-              <Megaphone className="h-5 w-5 text-pink-500" />
-              {t('recentNotices')}
-            </h3>
-            <Link
-              href={`/${locale}/admin/notices`}
-              className="flex items-center gap-1 text-sm font-medium text-blue-600 hover:text-blue-700"
-            >
-              {t('viewAll')} <ArrowRight className="h-4 w-4" />
-            </Link>
-          </div>
-          {stats?.recent_notices && stats.recent_notices.length > 0 ? (
-            <ul className="space-y-3">
-              {stats.recent_notices.map((notice) => (
-                <li key={notice.id} className="flex items-start gap-3 rounded-xl bg-slate-50 px-4 py-3">
-                  <div className="mt-0.5 h-2 w-2 shrink-0 rounded-full bg-pink-400" />
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate font-medium text-slate-700">
-                      {notice.title_bn || notice.title}
-                    </p>
-                    <div className="mt-1 flex items-center gap-2 text-xs text-slate-500">
-                      <span>{new Date(notice.published_at).toLocaleDateString('en-GB')}</span>
-                      {notice.audience && (
-                        <span className="rounded bg-slate-200 px-1.5 py-0.5 text-[10px] font-medium uppercase">
-                          {notice.audience}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="text-sm text-slate-500">{t('noRecentNotices')}</p>
           )}
         </div>
-
-        {/* Upcoming Exams (Admin only) */}
-        {isAdmin && (
-          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-            <div className="mb-5 flex items-center justify-between">
-              <h3 className="flex items-center gap-2 text-lg font-semibold text-slate-800">
-                <ClipboardList className="h-5 w-5 text-violet-500" />
-                {t('upcomingExams')}
-              </h3>
-              <Link
-                href={`/${locale}/admin/exams`}
-                className="flex items-center gap-1 text-sm font-medium text-blue-600 hover:text-blue-700"
-              >
-                {t('manage')} <ArrowRight className="h-4 w-4" />
-              </Link>
-            </div>
-            {stats?.upcoming_exams && stats.upcoming_exams.length > 0 ? (
-              <ul className="space-y-3">
-                {stats.upcoming_exams.map((exam) => (
-                  <li key={exam.id} className="flex items-center justify-between rounded-xl bg-violet-50 px-4 py-3">
-                    <div>
-                      <p className="font-medium text-violet-700">{exam.name}</p>
-                      <p className="text-xs text-violet-600">
-                        {new Date(exam.start_date).toLocaleDateString('en-GB')} – {new Date(exam.end_date).toLocaleDateString('en-GB')}
-                      </p>
-                    </div>
-                    <ClipboardList className="h-5 w-5 text-violet-400" />
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <div className="flex flex-col items-center justify-center py-8 text-center">
-                <ClipboardList className="h-12 w-12 text-slate-300" />
-                <p className="mt-2 text-sm text-slate-500">{t('noUpcomingExams')}</p>
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* Accountant: Fee reports shortcut */}
-        {isAccountant && !isAdmin && (
-          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-            <h3 className="mb-5 flex items-center gap-2 text-lg font-semibold text-slate-800">
-              <ClipboardList className="h-5 w-5 text-violet-500" />
-              {t('quickActions')}
-            </h3>
-            <div className="grid grid-cols-1 gap-3">
-              <Link
-                href={`/${locale}/admin/fees`}
-                className="flex items-center gap-3 rounded-xl bg-amber-50 px-4 py-3 text-sm font-medium text-amber-600 transition-all hover:bg-amber-100"
-              >
-                <DollarSign className="h-5 w-5 shrink-0" />
-                {t('feeCollection')}
-              </Link>
-              <Link
-                href={`/${locale}/admin/reports`}
-                className="flex items-center gap-3 rounded-xl bg-slate-50 px-4 py-3 text-sm font-medium text-slate-600 transition-all hover:bg-slate-100"
-              >
-                <FileBarChart className="h-5 w-5 shrink-0" />
-                {t('reports')}
-              </Link>
-              <Link
-                href={`/${locale}/admin/students`}
-                className="flex items-center gap-3 rounded-xl bg-blue-50 px-4 py-3 text-sm font-medium text-blue-600 transition-all hover:bg-blue-100"
-              >
-                <GraduationCap className="h-5 w-5 shrink-0" />
-                {t('viewStudents')}
-              </Link>
-            </div>
-          </div>
-        )}
       </div>
+      <div className="cc-grid">
+        <section className="cc-panel cc-attend">
+          <h2>
+            <CalendarCheck />
+            {t('Attendance Overview', 'উপস্থিতির সারাংশ')}
+            <small>{t("Today's Attendance", 'আজকের উপস্থিতি')}</small>
+          </h2>
+          <div className="cc-att-body">
+            <div className="cc-ring">
+              <svg viewBox="0 0 100 100" aria-hidden="true" fill="none">
+                <circle cx="50" cy="50" r="45" stroke="var(--track)" />
+                {d.attendance_rate > 0 && <circle cx="50" cy="50" r="45" pathLength="100"
+                  transform="rotate(-90 50 50)" stroke="#00ae6c" strokeLinecap="round"
+                  strokeDasharray={d.attendance_rate + ' 100'} />}
+              </svg>
+              <div>
+                <b>{rate}</b>
+                {t('Monthly attendance', 'মাসিক উপস্থিতি')}
+              </div>
+            </div>
+            <div className="cc-counts">
+              {counts.map(([Icon, title, n, color]) => (
+                <div className={'cc-tint ' + color} key={title}>
+                  <Icon />
+                  <b>{n}</b>
+                  {title}
+                </div>
+              ))}
+              <Link href={base + 'attendance'}>
+                <Info />
+                {marked
+                  ? attendanceNote
+                  : t(
+                      'No attendance recorded today.',
+                      'আজ উপস্থিতি নেওয়া হয়নি।',
+                    )}
+              </Link>
+            </div>
+          </div>
+        </section>
+        <section className="cc-panel cc-money">
+          <h2>
+            <Coins />
+            {t('Financial Overview', 'আর্থিক সারাংশ')}
+            <span>
+              {[false, true].map((v) => (
+                <button
+                  key={String(v)}
+                  className={session === v ? 'active' : ''}
+                  onClick={() => setSession(v)}
+                >
+                  {v ? t('Session', 'শিক্ষাবর্ষ') : t('Month', 'মাস')}
+                </button>
+              ))}
+            </span>
+          </h2>
+          {[collected, due].map((amount, i) => (
+            <div key={i} className={'cc-barline ' + (i ? 'red' : 'green')}>
+              <strong>
+                {i
+                  ? t('Outstanding Amount', 'বকেয়া পরিমাণ')
+                  : session
+                    ? t('Session Collections', 'শিক্ষাবর্ষের আদায়')
+                    : t('Monthly Collections', 'মাসিক আদায়')}
+                <b>{money(amount)}</b>
+              </strong>
+              <div>
+                <div
+                  style={{
+                    width: (100 * amount) / Math.max(1, collected + due) + '%',
+                  }}
+                />
+              </div>
+            </div>
+          ))}
+          <Link className="cc-tint red" href={base + 'fees'}>
+            <FileText />
+            {pending} {alerts}
+            <ChevronRight />
+          </Link>
+        </section>
+        <section className="cc-panel cc-actions">
+          <h2>
+            <Zap />
+            {t('Quick Actions', 'দ্রুত কার্যক্রম')}
+            <LayoutGrid />
+          </h2>
+          <div>
+            {quick.map(([Icon, name, path, color]) => (
+              <Link
+                href={base + path}
+                key={path}
+                className={'cc-tint ' + color}
+              >
+                <Icon />
+                <span>{name}</span>
+              </Link>
+            ))}
+          </div>
+        </section>
+        <section className="cc-panel cc-recent">
+          <h2>
+            <Megaphone />
+            {t('Recent Notices', 'সাম্প্রতিক নোটিশ')}
+            <Link href={base + 'notices'}>
+              {t('View all', 'সব দেখুন')}
+              <ArrowRight />
+            </Link>
+          </h2>
+          {d.recent_notices.slice(0, 3).map((n) => (
+            <Link key={n.id} className="cc-row" href={base + 'notices'}>
+              <i />
+              <div>
+                <strong>{(bn && n.title_bn) || n.title}</strong>
+                <small>
+                  {date(n.published_at)}　|　{n.audience}
+                </small>
+              </div>
+            </Link>
+          ))}
+          {!d.recent_notices.length && (
+            <div className="cc-empty">
+              {t('No notices published', 'নোটিশ নেই')}
+            </div>
+          )}
+        </section>
+        <section className="cc-panel cc-exams">
+          <h2>
+            <ClipboardList />
+            {t('Upcoming Exams', 'আসন্ন পরীক্ষা')}
+          </h2>
+          {exams()}
+        </section>
+        <section className="cc-panel cc-pilot">
+          <div className="cc-art">
+            <h2>
+              <Sparkles />
+              AI Copilot<small>{t('Concept preview', 'ধারণার প্রিভিউ')}</small>
+            </h2>
+            <h3>
+              {t('How can I help you today?', 'কীভাবে সাহায্য করতে পারি?')}
+            </h3>
+          </div>
+          <div className="cc-prompts">
+            {suggestions.map(([Icon, title, text], i) => (
+              <button key={title} onClick={() => show(text)}>
+                <Icon />
+                <span>
+                  {title}
+                  {i === 4 && (
+                    <small>
+                      {t(
+                        'Data extraction from files · Coming soon',
+                        'নথি থেকে তথ্য সংগ্রহ · শীঘ্রই আসছে',
+                      )}
+                    </small>
+                  )}
+                </span>
+                {i !== 4 && <ChevronRight />}
+              </button>
+            ))}
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                const q = prompt.trim().toLowerCase();
+                if (!q) return;
+                show(
+                  /attendance|উপস্থিত/.test(q)
+                    ? suggestions[2][2]
+                    : /remind|স্মরণ/.test(q)
+                      ? suggestions[1][2]
+                      : /fee|collect|finance|ফি|আদায়/.test(q)
+                        ? finance
+                        : /notice|নোটিশ/.test(q)
+                          ? suggestions[3][2]
+                          : suggestions[0][2],
+                );
+                setPrompt('');
+              }}
+            >
+              <Sparkles />
+              <input
+                value={prompt}
+                onChange={(e) => setPrompt(e.target.value)}
+                placeholder={t(
+                  'Ask about your school…',
+                  'স্কুল সম্পর্কে জিজ্ঞাসা করুন…',
+                )}
+              />
+              <button aria-label="Ask">
+                <Send />
+              </button>
+            </form>
+          </div>
+        </section>
+        <section className="cc-panel cc-agenda">
+          <h2>
+            <Calendar />
+            {t("Today's agenda", 'আজকের সূচি')}
+            <Link href={base + 'exams'}>
+              {t('View calendar', 'পরীক্ষাসূচি')} ↗
+            </Link>
+          </h2>
+          {exams(true)}
+        </section>
+      </div>
+      <dialog ref={dialog} className="cc-panel cc-dialog">
+        <h2>
+          <Sparkles />
+          AI Copilot · {t('Local preview', 'স্থানীয় প্রিভিউ')}
+          <button aria-label="Close" onClick={() => dialog.current?.close()}>
+            <X />
+          </button>
+        </h2>
+        <p>{response}</p>
+        <div>
+          <Link href={base + 'notices'}>{t('Notices', 'নোটিশ')}</Link>
+          <Link href={base + 'result-cards'}>{t('Results', 'ফলাফল')}</Link>
+        </div>
+      </dialog>
     </div>
   );
 }

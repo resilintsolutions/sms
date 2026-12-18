@@ -31,7 +31,19 @@ async function proxyToBackend(
   const headers = new Headers();
   request.headers.forEach((value, key) => {
     // Skip hop-by-hop headers
-    if (!['host', 'connection', 'keep-alive', 'transfer-encoding', 'expect', 'content-length'].includes(key.toLowerCase())) {
+    if (![
+      'host',
+      'origin',
+      'referer',
+      'sec-fetch-site',
+      'sec-fetch-mode',
+      'sec-fetch-dest',
+      'connection',
+      'keep-alive',
+      'transfer-encoding',
+      'expect',
+      'content-length',
+    ].includes(key.toLowerCase())) {
       headers.set(key, value);
     }
   });

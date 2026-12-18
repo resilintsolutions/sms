@@ -1784,8 +1784,8 @@ export default function ResultCardsPage() {
             <div className="sticky top-0 bg-white dark:bg-gray-900 border-b dark:border-gray-700 px-5 py-3 flex items-center justify-between z-10">
               <h3 className="font-semibold text-gray-800 dark:text-white">{t('previewTitle')}</h3>
               <div className="flex items-center gap-2">
-                <button className="btn btn-primary btn-sm flex items-center gap-1" onClick={() => { const div = document.getElementById('preview-card-print'); if (div) openPrintWindow(div.innerHTML, `Result Card — ${previewCard.card.name}`); }}><Printer className="w-3.5 h-3.5" /> {t('print')}</button>
-                <button className="btn bg-emerald-600 hover:bg-emerald-700 text-white btn-sm flex items-center gap-1" onClick={() => { const div = document.getElementById('preview-card-print'); if (div) openPrintWindow(div.innerHTML, `Result Card — ${previewCard.card.name}`); }}><Download className="w-3.5 h-3.5" /> PDF</button>
+                <button className="btn btn-primary btn-sm flex items-center gap-1" onClick={() => { const div = document.getElementById('preview-card-print'); if (div) openPrintWindow(div.innerHTML, `Result Card — ${previewCard.card.student.name}`); }}><Printer className="w-3.5 h-3.5" /> {t('print')}</button>
+                <button className="btn bg-emerald-600 hover:bg-emerald-700 text-white btn-sm flex items-center gap-1" onClick={() => { const div = document.getElementById('preview-card-print'); if (div) openPrintWindow(div.innerHTML, `Result Card — ${previewCard.card.student.name}`); }}><Download className="w-3.5 h-3.5" /> PDF</button>
                 <button className="text-gray-400 hover:text-gray-600" onClick={() => setPreviewCard(null)}><X className="w-5 h-5" /></button>
               </div>
             </div>

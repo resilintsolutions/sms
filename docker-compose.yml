@@ -63,9 +63,9 @@ services:
       DB_DATABASE: ${DB_DATABASE:-school_management}
       DB_USERNAME: ${DB_USERNAME:-sms_user}
       DB_PASSWORD: ${DB_PASSWORD:-sms_password}
-      CACHE_DRIVER: redis
-      SESSION_DRIVER: redis
-      QUEUE_CONNECTION: redis
+      CACHE_DRIVER: file
+      SESSION_DRIVER: file
+      QUEUE_CONNECTION: sync
       REDIS_HOST: redis
       REDIS_PORT: "6379"
       SANCTUM_STATEFUL_DOMAINS: ${SANCTUM_STATEFUL_DOMAINS:-localhost,localhost:3000,localhost:8000,127.0.0.1}
@@ -146,9 +146,9 @@ services:
       DB_DATABASE: ${DB_DATABASE:-school_management}
       DB_USERNAME: ${DB_USERNAME:-sms_user}
       DB_PASSWORD: ${DB_PASSWORD:-sms_password}
-      CACHE_DRIVER: redis
-      SESSION_DRIVER: redis
-      QUEUE_CONNECTION: redis
+      CACHE_DRIVER: file
+      SESSION_DRIVER: file
+      QUEUE_CONNECTION: sync
       REDIS_HOST: redis
       REDIS_PORT: "6379"
       APP_LOCALE: bn

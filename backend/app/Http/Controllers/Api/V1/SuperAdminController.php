@@ -263,15 +263,19 @@ class SuperAdminController extends Controller
     public function update(Request $request, Institution $institution): JsonResponse
     {
         $request->validate([
-            'name' => 'nullable|string|max:255',
+            'name' => 'sometimes|required|string|max:255',
+            'eiin' => 'nullable|string|max:20|unique:institutions,eiin,'.$institution->id,
+            'address' => 'nullable|string|max:500',
+            'locale' => 'sometimes|in:bn,en',
+            'currency' => 'sometimes|regex:/^[A-Z]{3}$/',
             'name_bn' => 'nullable|string|max:255',
             'email' => 'nullable|email|max:255',
             'phone' => 'nullable|string|max:50',
             'is_active' => 'nullable|boolean',
             'subscription_status' => 'nullable|string|in:active,trial,suspended,cancelled',
-            'custom_domain' => 'nullable|string|max:255',
-            'subdomain' => 'nullable|string|max:100',
-            'feature_flags' => 'nullable|array',
+            'custom_domain' => 'nullable|string|max:255|unique:institutions,custom_domain,'.$institution->id,
+            'subdomain' => 'nullable|string|max:100|unique:institutions,subdomain,'.$institution->id,
+            'feature_flags' => 'sometimes|array',
             'feature_flags.fees' => 'nullable|boolean',
             'feature_flags.attendance' => 'nullable|boolean',
             'feature_flags.exams' => 'nullable|boolean',
@@ -279,6 +283,7 @@ class SuperAdminController extends Controller
             'feature_flags.landing_page' => 'nullable|boolean',
         ]);
 
+        $institution->fill($request->only(['eiin', 'address', 'locale', 'currency']));
         if ($request->filled('name')) {
             $institution->name = $request->input('name');
         }
@@ -312,7 +317,7 @@ class SuperAdminController extends Controller
 
         return response()->json([
             'success' => true,
-            'data' => $institution->fresh(['id', 'name', 'email', 'custom_domain', 'subdomain', 'is_active', 'subscription_status', 'feature_flags']),
+            'data' => $institution->fresh(),
             'message' => 'School updated.',
         ]);
     }

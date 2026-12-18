@@ -27,7 +27,7 @@ class AuthController extends Controller
             ]);
         }
 
-        if (! $user->is_active) {
+        if (! $user->is_active || ($user->institution && ! $user->institution->isAvailable())) {
             throw ValidationException::withMessages([
                 'email' => [__('auth.inactive')],
             ]);

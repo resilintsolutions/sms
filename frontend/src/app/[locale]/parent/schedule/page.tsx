@@ -93,7 +93,7 @@ export default function ParentSchedulePage() {
 
   /* ── subject color map ── */
   const subjectColorMap = useMemo(() => {
-    const subjects = [...new Set(routines.map(r => r.subject?.id))];
+    const subjects = Array.from(new Set(routines.map(r => r.subject?.id)));
     const map: Record<number, string> = {};
     subjects.forEach((sid, i) => { if (sid) map[sid] = SUBJECT_COLORS[i % SUBJECT_COLORS.length]; });
     return map;
